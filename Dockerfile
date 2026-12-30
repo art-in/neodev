@@ -10,8 +10,13 @@ RUN apt update && apt install -y \
   # for nvim plugins
   make ripgrep xclip \
 
-  # for lazygit.nvim
-  lazygit
+  # for basedpywrite plugin of Mason
+  python3.13-venv
+
+# install lazygit for lazygit.nvim
+ARG LAZYGIT_VERSION=0.68.0
+RUN curl -sL "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_linux_arm64.tar.gz" \
+    | tar -xz -C /usr/local/bin
 
 # install nvim
 RUN curl -o /tmp/nvim.tar.gz -LO https://github.com/neovim/neovim/releases/download/v0.11.5/nvim-linux-arm64.tar.gz
