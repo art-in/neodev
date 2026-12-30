@@ -14,7 +14,8 @@ set -e
 
 PROJECT_DIR=$(realpath $1)
 PROJECT_NAME=$(basename "$PROJECT_DIR")
-NEOVIM_CONTAINER_NAME=$PROJECT_NAME
+IMAGE_NAME=$PROJECT_NAME
+CONTAINER_NAME="ndev-$PROJECT_NAME"
 CONTAINER_WORK_DIR=/opt/workspace
 SCRIPT_DIR=$(dirname "$(realpath "$0")")
 # use absolute dir paths because docker doesn't work with relative ones
@@ -23,9 +24,21 @@ HOME_DIR=$(cd ~ && pwd)
 # create a pipe, through which containers can open staff in host OS (e.g. browser links)
 "$SCRIPT_DIR/browser_pipe.sh"
 
+# per-project ports
+PORTS=()
+if [ "$PROJECT_NAME" = "project-a" ]; then
+  # PORTS+=(-p 80:80)
+  :
+elif [ "$PROJECT_NAME" = "project-b" ]; then
+  # PORTS+=(-p 8080:8080)
+  # PORTS+=(-p 5432:5432)
+  :
+fi
+
 # define the command as a strings array, to be able to add per-line comments
 CMD=(
   docker run
+    --name $CONTAINER_NAME
     --security-opt seccomp=unconfined # for valgrind to work inside container - disables ASLR for profiling
 
     --mount type=bind,source=$PROJECT_DIR,target=$CONTAINER_WORK_DIR
@@ -42,11 +55,10 @@ CMD=(
     # keep these volumes project-specific where the state may depend on the environment.
     # otherwise, e.g. sharing the same rustup volume between containers would mean that
     # changing the rust toolchain in one container affects all other containers
-    --mount type=volume,source=uv-data-$PROJECT_NAME,target=/root/.local/share/uv # python binaries
-    --mount type=volume,source=cargo-data-$PROJECT_NAME,target=/usr/local/cargo # rust cargo cache
-    --mount type=volume,source=rustup-data-$PROJECT_NAME,target=/usr/local/rustup # rust rustup toolchain
+    --mount type=volume,source=$PROJECT_NAME-uv-data,target=/root/.local/share/uv # python binaries
+    --mount type=volume,source=$PROJECT_NAME-cargo-data,target=/usr/local/cargo # rust cargo cache
+    --mount type=volume,source=$PROJECT_NAME-rustup-data,target=/usr/local/rustup # rust rustup toolchain
 
-    --publish 8080
     --workdir $CONTAINER_WORK_DIR
 
     # remove the container on exit so repeated "docker run" commands don't leave
@@ -59,7 +71,9 @@ CMD=(
     --cap-add=NET_RAW
     --cap-add=NET_ADMIN
 
-    $NEOVIM_CONTAINER_NAME
+    "${PORTS[@]}"
+
+    $IMAGE_NAME
 
     nvim .
 )
